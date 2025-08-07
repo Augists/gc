@@ -1,0 +1,23 @@
+# gc config.example.yaml
+
+# LLM (Large Language Model) integration settings
+llm:
+  enabled: false             # Set to true to enable AI commit message generation
+  model: gemini-1.5-flash # Specify the LLM model (e.g., gemini-1.5-flash, gpt-4o)
+  # api_key: ""            # Your API key for the LLM. It's recommended to set this via
+                           # an environment variable (e.g., GEMINI_API_KEY) for security.
+                           # If both are provided, the environment variable takes precedence.
+
+# Commit message generation settings
+commit:
+  add_emoji: true         # Whether to prepend commit types with emojis (e.g., ✨ feat:)
+  show_scope: true        # Whether to prompt for a commit scope (e.g., feat(parser):)
+  extra_questions: false  # Enable additional interactive questions for commit body, breaking changes, etc.
+
+# Git settings
+git:
+  author:
+    name: "GC User"       # Default Git author name. If not set, gc will try to read from `git config user.name`.
+                           # If git config is also not set, this default will be used.
+    email: "[email protected]" # Default Git author email. If not set, gc will try to read from `git config user.email`.
+                           # If git config is also not set, this default will be used.
