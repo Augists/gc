@@ -48,6 +48,8 @@ Configuration is loaded from $HOME/.config/gc/config.yaml or environment variabl
 				AuthorEmail: viper.GetString("git.author.email"),
 			}
 
+			fmt.Printf("DEBUG: Passing to commitChanges (rootCmd): AuthorName: %s, AuthorEmail: %s\n", opts.AuthorName, opts.AuthorEmail)
+
 			err = commitChanges(fullMessage, opts)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "Error committing changes: %v\n", err)
@@ -111,28 +113,42 @@ func initConfig() {
 		}
 	}
 
+	// Get Git user.name and user.email for default commit author
+	gitUserName, err := getGitConfig("user.name")
+	if err != nil {
+		fmt.Printf("DEBUG: Error getting git config user.name: %v\n", err)
+	} else {
+		fmt.Printf("DEBUG: Git config user.name: %s\n", gitUserName)
+	}
+	gitUserEmail, err := getGitConfig("user.email")
+	if err != nil {
+		fmt.Printf("DEBUG: Error getting git config user.email: %v\n", err)
+	} else {
+		fmt.Printf("DEBUG: Git config user.email: %s\n", gitUserEmail)
+	}
+
 	// Set default values for configurable options
 	viper.SetDefault("llm.enabled", false)
-	viper.SetDefault("llm.model", "gemini-1.5-flash")
+	viper.SetDefault("llm.model", "gemini-2.5-flash")
 	viper.SetDefault("llm.api_key", "") // Should ideally come from env
 	viper.SetDefault("commit.add_emoji", true)
 	viper.SetDefault("commit.show_scope", true)
 	viper.SetDefault("commit.extra_questions", false)
 
-	// Get Git user.name and user.email for default commit author
-	gitUserName, err := getGitConfig("user.name")
-	if err == nil && gitUserName != "" {
+	if gitUserName != "" {
 		viper.SetDefault("git.author.name", gitUserName)
 	} else {
-		viper.SetDefault("git.author.name", "GC User")
+		viper.SetDefault("git.author.name", "GC Default User")
 	}
 
-	gitUserEmail, err := getGitConfig("user.email")
-	if err == nil && gitUserEmail != "" {
+	if gitUserEmail != "" {
 		viper.SetDefault("git.author.email", gitUserEmail)
 	} else {
-		viper.SetDefault("git.author.email", "[email protected]")
+		viper.SetDefault("git.author.email", "augists@duck.com") // Default email if not found in git config
 	}
+
+	fmt.Printf("DEBUG: Final Viper git.author.name: %s\n", viper.GetString("git.author.name"))
+	fmt.Printf("DEBUG: Final Viper git.author.email: %s\n", viper.GetString("git.author.email"))
 }
 
 func createDefaultConfigFile(configPath string) {
@@ -158,7 +174,7 @@ commit:
 git:
   author:
     name: "GC User" # Will be overwritten by git config user.name if available
-    email: "[emailOCHAIN]" # Will be overwritten by git config user.email if available
+    email: "crush@charm.land" # Will be overwritten by git config user.email if available
 `)
 
 	configFilePath := fmt.Sprintf("%s/config.yaml", configPath)
@@ -231,7 +247,7 @@ var aiCmd = &cobra.Command{
 			return
 		}
 
-		fmt.Printf("\n\n" + commitMessage)
+		fmt.Printf("\nAI Generated Commit Message:\n%s\n", commitMessage)
 
 		// If running as a git hook, print the message to stdout so the hook script can capture it.
 		// Otherwise, proceed with direct commit.
@@ -243,6 +259,8 @@ var aiCmd = &cobra.Command{
 				AuthorName:  viper.GetString("git.author.name"),
 				AuthorEmail: viper.GetString("git.author.email"),
 			}
+
+			fmt.Printf("DEBUG: Passing to commitChanges (aiCmd): AuthorName: %s, AuthorEmail: %s\n", opts.AuthorName, opts.AuthorEmail)
 
 			err = commitChanges(commitMessage, opts)
 			if err != nil {
