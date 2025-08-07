@@ -100,8 +100,16 @@ func initConfig() {
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml")
 
-	viper.AutomaticEnv() // Read environment variables
+	// Set default values for configurable options BEFORE reading the config file
+	viper.SetDefault("llm.enabled", false)
+	viper.SetDefault("llm.model", "gemini-2.5-flash")
+	viper.SetDefault("llm.api_key", "") // Should ideally come from env
+	viper.SetDefault("commit.add_emoji", false)
+	viper.SetDefault("commit.show_scope", false)
+	viper.SetDefault("commit.extra_questions", false)
 
+	// Read config file
+	viper.AutomaticEnv() // Read environment variables
 	if err := viper.ReadInConfig(); err == nil {
 		fmt.Println("Using config file:", viper.ConfigFileUsed())
 	} else {
@@ -127,24 +135,17 @@ func initConfig() {
 		fmt.Printf("DEBUG: Git config user.email: %s\n", gitUserEmail)
 	}
 
-	// Set default values for configurable options
-	viper.SetDefault("llm.enabled", false)
-	viper.SetDefault("llm.model", "gemini-2.5-flash")
-	viper.SetDefault("llm.api_key", "") // Should ideally come from env
-	viper.SetDefault("commit.add_emoji", true)
-	viper.SetDefault("commit.show_scope", true)
-	viper.SetDefault("commit.extra_questions", false)
-
+	// Explicitly set Git author values, overriding any from config file if valid Git config is found
 	if gitUserName != "" {
-		viper.SetDefault("git.author.name", gitUserName)
+		viper.Set("git.author.name", gitUserName)
 	} else {
-		viper.SetDefault("git.author.name", "GC Default User")
+		viper.Set("git.author.name", "GC User")
 	}
 
 	if gitUserEmail != "" {
-		viper.SetDefault("git.author.email", gitUserEmail)
+		viper.Set("git.author.email", gitUserEmail)
 	} else {
-		viper.SetDefault("git.author.email", "augists@duck.com") // Default email if not found in git config
+		viper.Set("git.author.email", "augists@duck.com") // Default email if not found in git config
 	}
 
 	fmt.Printf("DEBUG: Final Viper git.author.name: %s\n", viper.GetString("git.author.name"))
