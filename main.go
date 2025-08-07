@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/charmbracelet/log"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -27,20 +28,19 @@ Configuration is loaded from $HOME/.config/gc/config.yaml or environment variabl
 		Run: func(cmd *cobra.Command, args []string) {
 			// Check if inside a Git repository
 			if !isGitRepository() {
-				fmt.Fprintln(os.Stderr, "Error: Not a Git repository. Please run gc within a Git repository.")
+				log.Error("Not a Git repository. Please run gc within a Git repository.")
 				os.Exit(1)
 			}
 
 			// Default behavior: interactive commit
-			fmt.Println("Starting interactive commit...")
+			log.Info("Starting interactive commit...")
 			commitMsg, err := promptForCommitMessage()
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error prompting for commit message: %v\n", err)
-				os.Exit(1)
+				log.Fatalf("Error prompting for commit message: %v", err)
 			}
 
 			fullMessage := formatCommitMessage(commitMsg)
-			fmt.Printf("\nGenerated Commit Message:\n%s\n", fullMessage)
+			log.Infof("\nGenerated Commit Message:\n%s\n", fullMessage)
 
 			// Get author details from config
 			opts := commitOptions{
@@ -48,15 +48,14 @@ Configuration is loaded from $HOME/.config/gc/config.yaml or environment variabl
 				AuthorEmail: viper.GetString("git.author.email"),
 			}
 
-			fmt.Printf("DEBUG: Passing to commitChanges (rootCmd): AuthorName: %s, AuthorEmail: %s\n", opts.AuthorName, opts.AuthorEmail)
+			log.Debugf("Passing to commitChanges (rootCmd): AuthorName: %s, AuthorEmail: %s", opts.AuthorName, opts.AuthorEmail)
 
 			err = commitChanges(fullMessage, opts)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error committing changes: %v\n", err)
-				os.Exit(1)
+				log.Fatalf("Error committing changes: %v", err)
 			}
 
-			fmt.Printf("Config file used: %s\n", viper.ConfigFileUsed())
+			log.Infof("Config file used: %s", viper.ConfigFileUsed())
 		},
 	}
 	// Variable to hold commit options
@@ -64,10 +63,15 @@ Configuration is loaded from $HOME/.config/gc/config.yaml or environment variabl
 
 	// Flag for AI command to indicate it's running as a Git hook
 	aiAsGitHook bool
+
+	// Verbosity flag
+	verboseCount int
 )
 
 func init() {
 	cobra.OnInitialize(initConfig)
+
+	rootCmd.PersistentFlags().CountVarP(&verboseCount, "verbose", "v", "Enable verbose logging (e.g., -v for INFO, -vv for DEBUG)")
 
 	rootCmd.AddCommand(aiCmd)
 	rootCmd.AddCommand(installHookCmd) // Add the install-hook subcommand
@@ -77,23 +81,23 @@ func init() {
 }
 
 func initConfig() {
+	setupLogger(verboseCount)
+
 	var configPath string
 
 	// Determine config file path based on OS
 	if runtime.GOOS == "windows" {
 		configHome, err := os.UserConfigDir()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error getting user config directory: %v\n", err)
-			os.Exit(1)
+			log.Fatalf("Error getting user config directory: %v", err)
 		}
-		configPath = fmt.Sprintf("%s/gc", configHome)
+		configPath = filepath.Join(configHome, "gc")
 	} else { // For Unix-like systems (Linux, macOS)
 		homeDir, err := os.UserHomeDir()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error getting user home directory: %v\n", err)
-			os.Exit(1)
+			log.Fatalf("Error getting user home directory: %v", err)
 		}
-		configPath = fmt.Sprintf("%s/.config/gc", homeDir)
+		configPath = filepath.Join(homeDir, ".config", "gc")
 	}
 
 	viper.AddConfigPath(configPath)
@@ -102,7 +106,7 @@ func initConfig() {
 
 	// Set default values for configurable options BEFORE reading the config file
 	viper.SetDefault("llm.enabled", false)
-	viper.SetDefault("llm.model", "gemini-2.5-flash")
+	viper.SetDefault("llm.model", "gemini-1.5-flash")
 	viper.SetDefault("llm.api_key", "") // Should ideally come from env
 	viper.SetDefault("commit.add_emoji", false)
 	viper.SetDefault("commit.show_scope", false)
@@ -111,12 +115,12 @@ func initConfig() {
 	// Read config file
 	viper.AutomaticEnv() // Read environment variables
 	if err := viper.ReadInConfig(); err == nil {
-		fmt.Println("Using config file:", viper.ConfigFileUsed())
+		log.Infof("Using config file: %s", viper.ConfigFileUsed())
 	} else {
-		fmt.Printf("No config file found or error reading config: %v\n", err)
+		log.Warnf("No config file found or error reading config: %v", err)
 		// Create a default config file if not found
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
-			fmt.Println("Creating default config file...")
+			log.Info("Creating default config file...")
 			createDefaultConfigFile(configPath)
 		}
 	}
@@ -124,15 +128,15 @@ func initConfig() {
 	// Get Git user.name and user.email for default commit author
 	gitUserName, err := getGitConfig("user.name")
 	if err != nil {
-		fmt.Printf("DEBUG: Error getting git config user.name: %v\n", err)
+		log.Debugf("Error getting git config user.name: %v", err)
 	} else {
-		fmt.Printf("DEBUG: Git config user.name: %s\n", gitUserName)
+		log.Debugf("Git config user.name: %s", gitUserName)
 	}
 	gitUserEmail, err := getGitConfig("user.email")
 	if err != nil {
-		fmt.Printf("DEBUG: Error getting git config user.email: %v\n", err)
+		log.Debugf("Error getting git config user.email: %v", err)
 	} else {
-		fmt.Printf("DEBUG: Git config user.email: %s\n", gitUserEmail)
+		log.Debugf("Git config user.email: %s", gitUserEmail)
 	}
 
 	// Explicitly set Git author values, overriding any from config file if valid Git config is found
@@ -148,15 +152,15 @@ func initConfig() {
 		viper.Set("git.author.email", "augists@duck.com") // Default email if not found in git config
 	}
 
-	fmt.Printf("DEBUG: Final Viper git.author.name: %s\n", viper.GetString("git.author.name"))
-	fmt.Printf("DEBUG: Final Viper git.author.email: %s\n", viper.GetString("git.author.email"))
+	log.Debugf("Final Viper git.author.name: %s", viper.GetString("git.author.name"))
+	log.Debugf("Final Viper git.author.email: %s", viper.GetString("git.author.email"))
 }
 
 func createDefaultConfigFile(configPath string) {
 	// Ensure the directory exists
 	err := os.MkdirAll(configPath, 0o755)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error creating config directory: %v\n", err)
+		log.Errorf("Error creating config directory: %v", err)
 		return
 	}
 
@@ -178,19 +182,18 @@ git:
     email: "crush@charm.land" # Will be overwritten by git config user.email if available
 `)
 
-	configFilePath := fmt.Sprintf("%s/config.yaml", configPath)
+	configFilePath := filepath.Join(configPath, "config.yaml")
 	err = os.WriteFile(configFilePath, defaultConfigContent, 0o644)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error writing default config file: %v\n", err)
+		log.Errorf("Error writing default config file: %v", err)
 		return
 	}
-	fmt.Printf("Default config file created at %s\n", configFilePath)
+	log.Infof("Default config file created at %s", configFilePath)
 }
 
 func main() {
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error executing command: %v\n", err)
-		os.Exit(1)
+		log.Fatalf("Error executing command: %v", err)
 	}
 }
 
@@ -201,25 +204,25 @@ var aiCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		// Check if inside a Git repository
 		if !aiAsGitHook && !isGitRepository() {
-			fmt.Fprintln(os.Stderr, "Error: Not a Git repository. Please run gc within a Git repository.")
+			log.Error("Not a Git repository. Please run gc within a Git repository.")
 			os.Exit(1)
 		}
 
-		fmt.Println("Generating commit message with AI...")
+		log.Info("Generating commit message with AI...")
 
 		stagedDiff, err := getStagedDiff()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error getting staged diff: %v\n", err)
+			log.Errorf("Error getting staged diff: %v", err)
 			// If running as a hook, don't exit, just return empty to let user write manually
 			if aiAsGitHook {
-				fmt.Fprintln(os.Stderr, "Error getting staged diff for AI. Proceeding with manual commit.")
+				log.Error("Error getting staged diff for AI. Proceeding with manual commit.")
 				return
 			}
 			os.Exit(1)
 		}
 
 		if stagedDiff == "" {
-			fmt.Println("No staged changes found. Please stage changes before generating a commit message with AI.")
+			log.Info("No staged changes found. Please stage changes before generating a commit message with AI.")
 			// If running as a hook, don't exit, just return empty to let user write manually
 			if aiAsGitHook {
 				return
@@ -229,7 +232,7 @@ var aiCmd = &cobra.Command{
 
 		llmEnabled := viper.GetBool("llm.enabled")
 		if !llmEnabled {
-			fmt.Println("LLM integration is disabled in config. To enable, set 'llm.enabled: true' in your config.yaml.")
+			log.Info("LLM integration is disabled in config. To enable, set 'llm.enabled: true' in your config.yaml.")
 			// If running as a hook, don't exit, just return empty to let user write manually
 			if aiAsGitHook {
 				return
@@ -239,16 +242,16 @@ var aiCmd = &cobra.Command{
 
 		commitMessage, err := generateCommitMessageWithAI(stagedDiff)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error generating commit message with AI: %v\n", err)
+			log.Errorf("Error generating commit message with AI: %v", err)
 			// If running as a hook, don't exit, just return empty to let user write manually
 			if aiAsGitHook {
-				fmt.Fprintln(os.Stderr, "Error generating AI message. Proceeding with manual commit.")
+				log.Error("Error generating AI message. Proceeding with manual commit.")
 				return
 			}
 			return
 		}
 
-		fmt.Printf("\nAI Generated Commit Message:\n%s\n", commitMessage)
+		log.Infof("\nAI Generated Commit Message:\n%s\n", commitMessage)
 
 		// If running as a git hook, print the message to stdout so the hook script can capture it.
 		// Otherwise, proceed with direct commit.
@@ -261,12 +264,11 @@ var aiCmd = &cobra.Command{
 				AuthorEmail: viper.GetString("git.author.email"),
 			}
 
-			fmt.Printf("DEBUG: Passing to commitChanges (aiCmd): AuthorName: %s, AuthorEmail: %s\n", opts.AuthorName, opts.AuthorEmail)
+			log.Debugf("Passing to commitChanges (aiCmd): AuthorName: %s, AuthorEmail: %s", opts.AuthorName, opts.AuthorEmail)
 
 			err = commitChanges(commitMessage, opts)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error committing AI generated changes: %v\n", err)
-				os.Exit(1)
+				log.Fatalf("Error committing AI generated changes: %v", err)
 			}
 		}
 	},
@@ -279,22 +281,20 @@ var installHookCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		// Check if inside a Git repository
 		if !isGitRepository() {
-			fmt.Fprintln(os.Stderr, "Error: Not a Git repository. Please run install-hook within a Git repository.")
+			log.Error("Not a Git repository. Please run install-hook within a Git repository.")
 			os.Exit(1)
 		}
 
 		gitHooksPath, err := getGitHooksPath()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error getting Git hooks path: %v\n", err)
-			os.Exit(1)
+			log.Fatalf("Error getting Git hooks path: %v", err)
 		}
 
 		hookFilePath := filepath.Join(gitHooksPath, "prepare-commit-msg")
 
 		executablePath, err := os.Executable()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error getting gc executable path: %v\n", err)
-			os.Exit(1)
+			log.Fatalf("Error getting gc executable path: %v", err)
 		}
 
 		hookContent := fmt.Sprintf(`#!/bin/sh
@@ -315,10 +315,9 @@ fi
 
 		err = os.WriteFile(hookFilePath, []byte(hookContent), 0o755) // 0o755 gives read/write/execute for owner, read/execute for others
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error writing hook file: %v\n", err)
-			os.Exit(1)
+			log.Fatalf("Error writing hook file: %v", err)
 		}
 
-		fmt.Printf("Successfully installed gc prepare-commit-msg hook at %s\n", hookFilePath)
+		log.Infof("Successfully installed gc prepare-commit-msg hook at %s", hookFilePath)
 	},
 }

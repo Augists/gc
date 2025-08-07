@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/log"
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing/object"
 )
@@ -58,7 +59,7 @@ func commitChanges(message string, opts commitOptions) error {
 		return fmt.Errorf("failed to commit changes: %w", err)
 	}
 
-	fmt.Println("Changes committed successfully.")
+	log.Info("Changes committed successfully.")
 	return nil
 }
 

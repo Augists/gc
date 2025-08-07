@@ -20,17 +20,14 @@ To build `gc` from source, you need the Go toolchain installed (version 1.21 or 
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/gc-project/gc.git
+    git clone https://github.com/Augists/gc.git
     cd gc
     ```
 
 2.  **Resolve Dependencies:**
-    If you encounter network issues (e.g., with Go proxy), you might need to configure your proxy settings. For example, if you have a SOCKS5 proxy running on `127.0.0.1:7897`:
     ```bash
-    HTTPS_PROXY="socks5://127.0.0.1:7897" HTTP_PROXY="socks5://127.0.0.1:7897" go mod tidy
-    HTTPS_PROXY="socks5://127.0.0.1:7897" HTTP_PROXY="socks5://127.0.0.1:7897" go mod download
+    go mod tidy
     ```
-    (Replace with your actual proxy settings if different.)
 
 3.  **Build the executable:**
     ```bash
@@ -72,6 +69,8 @@ To use `gc` in interactive mode, simply run it in your Git repository:
 ```
 
 This will guide you through prompts to construct a conventional commit message.
+
+Use `-v` for INFO log and `-vv` for DEBUG log.
 
 ### AI-Assisted Commit
 
