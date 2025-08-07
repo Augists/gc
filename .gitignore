@@ -9,3 +9,4 @@ test/tools/trigger-appveyor-tests.sh
 logo/*.png
 .crush/
 gc
+CRUSH.md
