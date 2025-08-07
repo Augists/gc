@@ -41,8 +41,8 @@ jobs:
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: gc-binaries
-        path: gc-*
+        name: gc-binary-${{ matrix.goos }}-${{ matrix.goarch }}
+        path: gc-${{ matrix.goos }}-${{ matrix.goarch }}*
 
   release:
     name: Create GitHub Release
@@ -57,16 +57,16 @@ jobs:
     - name: Download all binaries
       uses: actions/download-artifact@v4
       with:
-        name: gc-binaries
-        # Download the artifacts into a directory named "dist"
+        # No name is specified, all artifacts will be downloaded.
+        # Each artifact will be extracted into a directory under `dist/`.
         path: dist/
 
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v2
       with:
         # The `files` option specifies which files to upload as release assets.
-        # The wildcard pattern will upload all files from the "dist" directory.
-        files: dist/*
+        # The wildcard pattern will upload all files from the "dist" directory and its subdirectories.
+        files: dist/**/*
         # The release name will be the same as the tag name.
         name: Release ${{ github.ref_name }}
         # The body of the release will be automatically generated from your commit history,
