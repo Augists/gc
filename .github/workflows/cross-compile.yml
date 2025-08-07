@@ -1,0 +1,78 @@
+# GitHub Actions workflow for cross-compiling and releasing the Go application
+# This workflow is triggered on every push of a tag that starts with 'v' (e.g., v1.0.0).
+
+name: Go Cross-Compile and Release
+
+on:
+  push:
+    tags:
+      - 'v*' # Trigger on version tags like v1.0, v1.2.3
+
+jobs:
+  build:
+    name: Build for ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goos: [linux, windows, darwin]
+        goarch: [amd64, arm64]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.24.x'
+
+    - name: Build
+      env:
+        GOOS: ${{ matrix.goos }}
+        GOARCH: ${{ matrix.goarch }}
+        CGO_ENABLED: 0
+      run: |
+        output_name="gc-${{ matrix.goos }}-${{ matrix.goarch }}"
+        if [ "${{ matrix.goos }}" = "windows" ]; then
+          output_name+=".exe"
+        fi
+        go build -v -o "${output_name}" -ldflags="-s -w" .
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: gc-binaries
+        path: gc-*
+
+  release:
+    name: Create GitHub Release
+    # This job depends on the 'build' job and will only run if it completes successfully.
+    needs: build
+    runs-on: ubuntu-latest
+    # We need write permissions to create a release.
+    permissions:
+      contents: write
+
+    steps:
+    - name: Download all binaries
+      uses: actions/download-artifact@v4
+      with:
+        name: gc-binaries
+        # Download the artifacts into a directory named "dist"
+        path: dist/
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        # The `files` option specifies which files to upload as release assets.
+        # The wildcard pattern will upload all files from the "dist" directory.
+        files: dist/*
+        # The release name will be the same as the tag name.
+        name: Release ${{ github.ref_name }}
+        # The body of the release will be automatically generated from your commit history,
+        # or you can customize it here.
+        body: "Automated release for ${{ github.ref_name }}"
+        # Set to false to create a full release, not a draft.
+        draft: false
+        # Set to false to not mark it as a pre-release.
+        prerelease: false
