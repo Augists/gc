@@ -166,20 +166,40 @@ func createDefaultConfigFile(configPath string) {
 
 	// Write default config content
 	defaultConfigContent := []byte(`
+# gc config.example.yaml
+
+# LLM (Large Language Model) integration settings
 llm:
-  enabled: false
-  model: gemini-1.5-flash
-  api_key: ""
+  enabled: true           # Set to true to enable AI commit message generation
+  model: gemini-2.5-flash # Specify the LLM model (e.g., gemini-1.5-flash, gpt-4o)
+  # api_key: ""           # Your API key for the LLM. It's recommended to set this via
+                          # an environment variable (e.g., GEMINI_API_KEY) for security.
+                          # If both are provided, the environment variable takes precedence.
+  prompt_template: "Given the following git diff, generate a concise and conventional commit message.
+Follow the Conventional Commits specification (type(scope): subject\n\nbody).
+Keep the subject line under 50 characters if possible. The body should explain the 'why' and 'how'.
 
+%s
+
+Git Diff:
+%s
+
+Commit Message:"
+
+
+# Commit message generation settings
 commit:
-  add_emoji: true
-  show_scope: true
-  extra_questions: false
+  add_emoji: true         # Whether to prepend commit types with emojis (e.g., ✨feat:)
+  show_scope: true        # Whether to prompt for a commit scope (e.g., feat(parser):)
+  extra_questions: false  # Enable additional interactive questions for commit body, breaking changes, etc.
 
+# Git settings
 git:
   author:
-    name: "GC User" # Will be overwritten by git config user.name if available
-    email: "crush@charm.land" # Will be overwritten by git config user.email if available
+    name: ""              # Default Git author name. If not set, gc will try to read from 'git config user.name'.
+                          # If git config is also not set, this default will be used.
+    email: ""             # Default Git author email. If not set, gc will try to read from 'git config user.email'.
+                          # If git config is also not set, this default will be used.
 `)
 
 	configFilePath := filepath.Join(configPath, "config.yaml")

@@ -110,7 +110,7 @@ func formatCommitMessage(msg CommitMessage) string {
 	addEmoji := viper.GetBool("commit.add_emoji")
 	if addEmoji {
 		if emoji, ok := emojiMap[msg.Type]; ok {
-			sb.WriteString(emoji + " " + msg.Type)
+			sb.WriteString(emoji + msg.Type)
 		} else {
 			sb.WriteString(msg.Type)
 		}

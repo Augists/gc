@@ -40,21 +40,12 @@ func generateCommitMessageWithAI(diff string) (string, error) {
 	model := client.GenerativeModel(modelName)
 
 	// Construct the prompt based on configuration
-	promptTemplate := `Given the following git diff, generate a concise and conventional commit message.
-Follow the Conventional Commits specification (type(scope): subject\n\nbody).
-Keep the subject line under 50 characters if possible. The body should explain the 'why' and 'how'.
-
-%s
-
-Git Diff:
-%s
-
-Commit Message:`
+	promptTemplate := viper.GetString("llm.prompt_template")
 
 	var additionalInstructions []string
 	addEmoji := viper.GetBool("commit.add_emoji")
 	if addEmoji {
-		emojiInstructions := "Prepend the commit type with an appropriate emoji based on the type (e.g., ✨ for feat, 🐛 for fix, 📚 for docs, 🎨 for style, ♻️ for refactor, ✅ for test, ⚙️ for chore, 📦 for build, 🚀 for ci, ⚡️ for perf). Example: `✨ feat: add new feature`."
+		emojiInstructions := "Prepend the commit type with an appropriate emoji based on the type (e.g., ✨ for feat, 🐛 for fix, 📚 for docs, 🎨 for style, ♻️ for refactor, ✅ for test, ⚙️ for chore, 📦 for build, 🚀 for ci, ⚡️ for perf). Example: `✨feat: add new feature`."
 		additionalInstructions = append(additionalInstructions, emojiInstructions)
 	}
 
