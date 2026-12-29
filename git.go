@@ -28,7 +28,7 @@ func getStagedDiff() (string, error) {
 // commitChanges commits the changes with the given message and author options.
 func commitChanges(message string, opts commitOptions) error {
 	// Open the repository
-	repo, err := git.PlainOpen(".")
+	repo, err := git.PlainOpenWithOptions(".", &git.PlainOpenOptions{DetectDotGit: true})
 	if err != nil {
 		return fmt.Errorf("failed to open git repository: %w", err)
 	}
